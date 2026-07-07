@@ -88,11 +88,12 @@
   .wstep { color: #777; font-size: 13px; margin-bottom: 6px; }
   .wq { font-size: 22px; font-weight: bold; margin-bottom: 16px; }
   .whint { color: #555; font-size: 14px; margin: 8px 0 0; min-height: 20px; }
-  .wbody input[type=number], .wbody input[type=text] {
+  .wbody input[type=number], .wbody input[type=text], .wbody select {
     font: inherit; font-size: 24px; width: 100%; padding: 8px 10px;
     border: 2px solid #9aa0a8; border-radius: 6px; text-align: center;
+    background: #fff;
   }
-  .wbody input:focus { outline: none; border-color: #2563eb; }
+  .wbody input:focus, .wbody select:focus { outline: none; border-color: #2563eb; }
   .acgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .acgrid button, .wnav button, .wfull {
     font: inherit; cursor: pointer; border-radius: 6px;
@@ -303,6 +304,7 @@ function recompute() {
   if (!inEnvelope(toPt))  warns.push('T/O point outside plotted envelope');
   if (!inEnvelope(ldgPt)) warns.push('LDG point outside plotted envelope');
   if (S.fuelLb > CAP_GAL * LB_PER_GAL + 0.01) warns.push('fuel exceeds ' + CAP_GAL + ' gal capacity');
+  if (S.fffLb > Math.max(0, S.fuelLb + TAXI.weight) + 0.01) warns.push('fuel for flight exceeds fuel on board');
   $('tbWarn').textContent = warns.length ? '⚠ ' + warns.join(' · ') + ' — verify with POH' : '';
 }
 
@@ -377,7 +379,7 @@ function markSelected() {
 function bindInputs() {
   const bind = (id, key) => $(id).addEventListener('input', () => { S[key] = num($(id)); recompute(); });
   bind('in_pilot', 'pilot'); bind('in_fpax', 'fpax'); bind('in_rpax', 'rpax'); bind('in_bag', 'bag');
-  $('in_fuel').addEventListener('input', () => { S.fuelLb = num($('in_fuel')); S.fffTouched = false; recompute(); });
+  $('in_fuel').addEventListener('input', () => { S.fuelLb = num($('in_fuel')); recompute(); });
   $('in_fff').addEventListener('input', () => { S.fffLb = num($('in_fff')); S.fffTouched = true; recompute(); });
   $('btnRestart').addEventListener('click', startWizard);
 }
@@ -390,7 +392,7 @@ const wiz = { step: 0, tmp: {} };
 function wizardStep(n) {
   wiz.step = n;
   const w = $('wizard');
-  const steps = ['Aircraft ID', 'Left seat', 'Right seat', 'Baggage', 'Fuel'];
+  const steps = ['Aircraft ID', 'Left seat', 'Right seat', 'Baggage', 'Fuel', 'Flight time'];
   let body = '', q = '', hint = '';
 
   if (n === 0) {
@@ -420,16 +422,24 @@ function wizardStep(n) {
     body = '<input type="number" id="w_in" step="0.1" min="0" value="' + (wiz.tmp.fuelHrs ?? '') + '">' +
            '<button class="wfull" id="w_full">Full tanks — ' + CAP_GAL + ' gal (' + (CAP_GAL / GPH).toFixed(2) + ' hr)</button>';
     hint = GPH + ' gal/hr · ' + CAP_GAL + ' gal usable';
+  } else if (n === 5) {
+    q = 'How long will the flight last?';
+    let opts = '';
+    for (let v = 0.5; v <= 4; v += 0.25) {   // 0:30 → 4:00 in 15-min steps
+      const lbl = Math.floor(v) + ':' + String(Math.round(v % 1 * 60)).padStart(2, '0');
+      opts += '<option value="' + v + '"' + (v === (wiz.tmp.flightHrs ?? 1) ? ' selected' : '') + '>' + lbl + '</option>';
+    }
+    body = '<select id="w_in">' + opts + '</select>';
   }
 
   w.innerHTML = '<div class="wcard">' +
-    '<div class="wstep">Step ' + (n + 1) + ' of 5 — ' + steps[n] + '</div>' +
+    '<div class="wstep">Step ' + (n + 1) + ' of 6 — ' + steps[n] + '</div>' +
     '<div class="wq">' + q + '</div>' +
     '<div class="wbody">' + body + '</div>' +
     '<div class="whint" id="whint">' + hint + '</div>' +
     '<div class="wnav">' +
       '<button id="w_back"' + (n === 0 ? ' disabled' : '') + '>← Back</button>' +
-      (n > 0 ? '<button id="w_next" class="primary">' + (n === 4 ? 'Fill sheet' : 'Next →') + '</button>' : '<span></span>') +
+      (n > 0 ? '<button id="w_next" class="primary">' + (n === 5 ? 'Fill sheet' : 'Next →') + '</button>' : '<span></span>') +
     '</div></div>';
 
   const back = $('w_back');
@@ -473,9 +483,11 @@ function wizardStep(n) {
       wiz.tmp.fpax = isFinite(v) && v > 0 ? v : 0; wizardStep(3);
     } else if (n === 3) {
       wiz.tmp.bag = isFinite(v) && v > 0 ? v : 0; wizardStep(4);
-    } else {
+    } else if (n === 4) {
       if (!isFinite(v) || v < 0) { $('whint').textContent = 'Enter fuel on board in hours (or use Full tanks).'; return; }
-      wiz.tmp.fuelHrs = v; finishWizard();
+      wiz.tmp.fuelHrs = v; wizardStep(5);
+    } else {
+      wiz.tmp.flightHrs = v; finishWizard();
     }
   };
   next.addEventListener('click', commit);
@@ -495,8 +507,19 @@ function wizardStep(n) {
     $('w_full').addEventListener('click', () => {
       wiz.tmp.fuelHrs = CAP_GAL / GPH;                 // exact 58.6 gal, not the rounded hours
       input.value = (CAP_GAL / GPH).toFixed(2);
-      finishWizard();
+      wizardStep(5);
     });
+  }
+  if (n === 5) {
+    const updF = () => {
+      const gal = parseFloat(input.value) * GPH;
+      const obGal = Math.min((wiz.tmp.fuelHrs || 0) * GPH, CAP_GAL);
+      const remGal = obGal - (-TAXI.weight / LB_PER_GAL) - gal;   // minus 1 gal start/taxi/runup
+      $('whint').textContent = 'Fuel for flight: ' + gal.toFixed(1) + ' gal = ' + (gal * LB_PER_GAL).toFixed(1) + ' lb' +
+        (remGal < 0 ? ' — exceeds fuel on board!' : ' · lands with ' + remGal.toFixed(1) + ' gal');
+    };
+    input.addEventListener('change', updF);
+    updF();
   }
   input.focus();
 }
@@ -509,13 +532,15 @@ function finishWizard() {
   S.bag = wiz.tmp.bag ?? 0;
   const gal = Math.min((wiz.tmp.fuelHrs || 0) * GPH, CAP_GAL);
   S.fuelLb = Math.round(gal * LB_PER_GAL * 10) / 10;
-  S.fffTouched = false;
+  S.fffLb = Math.round((wiz.tmp.flightHrs || 0) * GPH * LB_PER_GAL * 10) / 10;
+  S.fffTouched = true;                                     // burn comes from the flight-time question
 
   $('in_pilot').value = S.pilot ? fW(S.pilot) : '';
   $('in_fpax').value = S.fpax ? fW(S.fpax) : '';
   $('in_rpax').value = '';
   $('in_bag').value = S.bag ? fW(S.bag) : '';
   $('in_fuel').value = S.fuelLb ? fW(S.fuelLb) : '';
+  $('in_fff').value = S.fffLb ? fW(S.fffLb) : '';
 
   markSelected();
   recompute();

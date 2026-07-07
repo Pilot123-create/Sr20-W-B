@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SR20 Weight &amp; Balance</title>
+<style>
+  :root { --line:#000; --grey:#d9d9d9; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: Calibri, Arial, sans-serif;
+    font-size: 14px;
+    color: #000;
+    background: #fff;
+    margin: 0;
+    padding: 16px;
+  }
+  .page { max-width: 900px; margin: 0 auto; }
+
+  /* ---------- screen-only toolbar ---------- */
+  .toolbar {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 8px 10px; margin-bottom: 14px;
+    background: #f3f4f6; border: 1px solid #d0d3d8; border-radius: 6px;
+  }
+  .toolbar button {
+    font: inherit; padding: 4px 12px; cursor: pointer;
+    border: 1px solid #9aa0a8; border-radius: 4px; background: #fff;
+  }
+  .toolbar button:hover { background: #eef1f5; }
+  .tb-info { color: #444; }
+  .tb-warn { color: #b00020; font-weight: bold; }
+
+  /* ---------- sheet (replica of the PDF) ---------- */
+  h1.title { font-size: 17px; text-align: center; margin: 4px 0 14px; }
+  h2.subtitle { font-size: 19px; text-align: center; margin: 0 0 10px; }
+
+  .row { display: flex; gap: 6px; align-items: flex-start; }
+  table { border-collapse: collapse; }
+  td, th { border: 1px solid var(--line); padding: 1px 5px; height: 22px; font-weight: normal; }
+
+  table.main { width: 60%; border: 3px solid var(--line); }
+  table.main th { background: var(--grey); text-align: center; }
+  table.main td.item { width: 34%; text-align: left; }
+  table.main td.wt   { width: 20%; text-align: center; }
+  table.main td.arm  { width: 21%; text-align: center; }
+  table.main td.mom  { width: 25%; text-align: center; }
+
+  table.perf { width: 40%; border: 3px solid var(--line); }
+  table.perf td.lbl { width: 55%; text-align: left; }
+  table.perf td.val { width: 45%; }
+  .valwrap { display: flex; align-items: center; }
+  .valwrap input { flex: 1; min-width: 0; }
+  .valwrap .unit { margin-left: 2px; }
+
+  table.bew { width: 60%; border: 3px solid var(--line); margin-top: 14px; }
+  table.bew th { background: var(--grey); font-size: 12px; text-align: left; }
+  table.bew th.num { text-align: center; }
+  table.bew td.tail { width: 34%; font-size: 12px; text-align: left; }
+  table.bew td.num  { width: 33%; font-size: 12px; text-align: center; }
+  table.bew tr.selected td { font-weight: bold; background: #f2f2f2; }
+  .bewnote { align-self: flex-end; margin: 0 0 2px 8px; white-space: nowrap; }
+
+  input.cell {
+    width: 100%; border: none; background: transparent;
+    font: inherit; text-align: center; padding: 0;
+  }
+  input.cell:focus { outline: 2px solid #7aa7ff; background: #f5f8ff; }
+  @media screen { input.cell:hover { background: #f5f8ff; } }
+  input.cell.left { text-align: left; }
+
+  .chartwrap { margin-top: 22px; text-align: center; }
+  .chartwrap svg { max-width: 100%; height: auto; }
+
+  .footer { margin-top: 18px; font-size: 13px; }
+  .footer p { margin: 2px 0; }
+
+  /* ---------- wizard ---------- */
+  #wizard {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(20,24,32,.82);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .wcard {
+    background: #fff; border-radius: 10px; padding: 28px 32px;
+    width: min(480px, 92vw); box-shadow: 0 12px 40px rgba(0,0,0,.4);
+  }
+  .wstep { color: #777; font-size: 13px; margin-bottom: 6px; }
+  .wq { font-size: 22px; font-weight: bold; margin-bottom: 16px; }
+  .whint { color: #555; font-size: 14px; margin: 8px 0 0; min-height: 20px; }
+  .wbody input[type=number], .wbody input[type=text] {
+    font: inherit; font-size: 24px; width: 100%; padding: 8px 10px;
+    border: 2px solid #9aa0a8; border-radius: 6px; text-align: center;
+  }
+  .wbody input:focus { outline: none; border-color: #2563eb; }
+  .acgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .acgrid button, .wnav button, .wfull {
+    font: inherit; cursor: pointer; border-radius: 6px;
+    border: 1px solid #9aa0a8; background: #fff; padding: 8px 10px;
+  }
+  .acgrid button { font-size: 17px; font-weight: bold; padding: 12px 6px; }
+  .acgrid button small { display: block; font-weight: normal; font-size: 11px; color: #666; }
+  .acgrid button:hover, .wfull:hover { background: #eef3ff; border-color: #2563eb; }
+  .wnav { display: flex; justify-content: space-between; margin-top: 18px; }
+  .wnav button.primary { background: #2563eb; color: #fff; border-color: #2563eb; font-weight: bold; padding: 8px 22px; }
+  .wnav button.primary:hover { background: #1d4fc7; }
+  .wnav button[disabled] { visibility: hidden; }
+  .wfull { margin-top: 10px; width: 100%; }
+  .otherfields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .otherfields label { font-size: 12px; color: #555; }
+  .otherfields input { font-size: 18px !important; }
+
+  @media print {
+    .toolbar, #wizard { display: none !important; }
+    body { padding: 0; }
+    .page { max-width: none; }
+    input.cell:focus { outline: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="toolbar">
+    <button id="btnRestart">Start over</button>
+    <button onclick="window.print()">Print</button>
+    <span class="tb-info" id="tbFuel"></span>
+    <span class="tb-warn" id="tbWarn"></span>
+  </div>
+
+  <h1 class="title">Cirrus SR20 Aircraft</h1>
+  <h2 class="subtitle">Weight &amp; Balance / Performance Worksheet</h2>
+
+  <div class="row">
+    <table class="main">
+      <tr><th>Item</th><th>Weight&nbsp;&nbsp;&nbsp;X</th><th>Arm</th><th>Moment/1000</th></tr>
+      <tr><td class="item" id="bewLabel">Basic Empty Weight</td><td class="wt" id="c_bew_w"></td><td class="arm" id="c_bew_a"></td><td class="mom" id="c_bew_m"></td></tr>
+      <tr><td class="item">Pilot</td><td class="wt"><input class="cell" id="in_pilot" inputmode="decimal"></td><td class="arm">143.5</td><td class="mom" id="c_pilot_m"></td></tr>
+      <tr><td class="item">Front Passenger</td><td class="wt"><input class="cell" id="in_fpax" inputmode="decimal"></td><td class="arm">143.5</td><td class="mom" id="c_fpax_m"></td></tr>
+      <tr><td class="item">Rear Passengers</td><td class="wt"><input class="cell" id="in_rpax" inputmode="decimal"></td><td class="arm">180</td><td class="mom" id="c_rpax_m"></td></tr>
+      <tr><td class="item">Baggage</td><td class="wt"><input class="cell" id="in_bag" inputmode="decimal"></td><td class="arm">208</td><td class="mom" id="c_bag_m"></td></tr>
+      <tr><td class="item">Zero Fuel Weight</td><td class="wt" id="c_zfw_w"></td><td class="arm" id="c_zfw_a"></td><td class="mom" id="c_zfw_m"></td></tr>
+      <tr><td class="item">Fuel</td><td class="wt"><input class="cell" id="in_fuel" inputmode="decimal" title=""></td><td class="arm" id="c_fuel_arm">153.8 (*154.9)</td><td class="mom" id="c_fuel_m"></td></tr>
+      <tr><td class="item">Ramp Weight&nbsp;</td><td class="wt" id="c_ramp_w"></td><td class="arm" id="c_ramp_a"></td><td class="mom" id="c_ramp_m"></td></tr>
+      <tr><td class="item">Fuel(Start,taxi,runup)</td><td class="wt">-6</td><td class="arm">153.8</td><td class="mom">-0.92</td></tr>
+      <tr><td class="item">Takeoff Weight</td><td class="wt" id="c_to_w"></td><td class="arm" id="c_to_a"></td><td class="mom" id="c_to_m"></td></tr>
+      <tr><td class="item">Fuel for Flight&nbsp;</td><td class="wt"><input class="cell" id="in_fff" inputmode="decimal" title=""></td><td class="arm" id="c_fff_arm">153.8</td><td class="mom" id="c_fff_m"></td></tr>
+      <tr><td class="item">Landing Weight</td><td class="wt" id="c_ldg_w"></td><td class="arm" id="c_ldg_a"></td><td class="mom" id="c_ldg_m"></td></tr>
+    </table>
+
+    <table class="perf">
+      <tr><td class="lbl">Temp.</td><td class="val"><span class="valwrap"><input class="cell"><span class="unit">&deg;C</span></span></td></tr>
+      <tr><td class="lbl">Dew Point</td><td class="val"><span class="valwrap"><input class="cell"><span class="unit">&deg;C</span></span></td></tr>
+      <tr><td class="lbl">Altimeter</td><td class="val"><span class="valwrap"><input class="cell"><span class="unit">Hg</span></span></td></tr>
+      <tr><td class="lbl">Surface Winds</td><td class="val"><input class="cell"></td></tr>
+      <tr><td class="lbl">Head Wind&nbsp;</td><td class="val"><input class="cell"></td></tr>
+      <tr><td class="lbl">Crosswind</td><td class="val"><input class="cell"></td></tr>
+      <tr><td class="lbl">Pressure Alt.</td><td class="val"><input class="cell"></td></tr>
+      <tr><td class="lbl">Density Alt.</td><td class="val"><input class="cell"></td></tr>
+      <tr><td class="lbl">Takeoff Roll</td><td class="val"><input class="cell"></td></tr>
+      <tr><td class="lbl">Takeoff Distance(50ft)</td><td class="val"><input class="cell"></td></tr>
+      <tr><td class="lbl">Liftoff Speed</td><td class="val"><input class="cell"></td></tr>
+      <tr><td class="lbl">Initial Climb Speed</td><td class="val"><input class="cell"></td></tr>
+      <tr><td class="lbl">Approach Speed</td><td class="val"><input class="cell"></td></tr>
+      <tr><td class="lbl">Landing Distance(50ft)</td><td class="val"><input class="cell"></td></tr>
+      <tr><td class="lbl">Landing Ground Roll</td><td class="val"><input class="cell"></td></tr>
+    </table>
+  </div>
+
+  <div class="row">
+    <table class="bew" id="bewTable">
+      <tr><th>Aircraft Basic Empty Weight</th><th class="num">Weight</th><th class="num">Moment/1000</th></tr>
+    </table>
+    <span class="bewnote">* N23CM ARM</span>
+  </div>
+
+  <div class="chartwrap" id="chart"></div>
+
+  <div class="footer">
+    <p>This form is for reference only.&nbsp;</p>
+    <p>Pilots must ensure that the weight and balance information is correct by verifying all information with the appropriate aircraft</p>
+  </div>
+</div>
+
+<div id="wizard"></div>
+
+<script>
+'use strict';
+
+/* ================= data from the printed sheet — do not invent numbers ================= */
+const AIRCRAFT = [
+  { tail: 'N159PG', bew: 2144.4, momentK: 300.650 },
+  { tail: 'N147PG', bew: 2142.2, momentK: 300.317 },
+  { tail: 'N18GK',  bew: 2204.0, momentK: 310.857 },
+  { tail: 'N23CM',  bew: 2149.0, momentK: 303.570, fuelArm: 154.9 }, // "* N23CM ARM"
+  { tail: 'N997TD', bew: 2204.0, momentK: 310.714 },
+  { tail: 'N997UW', bew: 2208.0, momentK: 311.285 },
+];
+const ARM = { pilot: 143.5, fpax: 143.5, rpax: 180, bag: 208, fuel: 153.8 };
+const TAXI = { weight: -6, momentK: -0.92 };           // pre-printed on the sheet
+const GPH = 12, LB_PER_GAL = 6, CAP_GAL = 58.6;        // 12 gal/hr, 58.6 gal usable
+
+/* Envelope vertices TRACED from the chart image in the PDF (arm in, weight lb).
+   They are not printed as numbers on the sheet — verify against the POH before trusting. */
+const ENVELOPE = [
+  [137.8, 2100],
+  [139.0, 2700],
+  [141.4, 3050],
+  [148.1, 3050],
+  [148.1, 2100],
+];
+
+/* ================= state ================= */
+const S = {
+  ac: null,          // selected AIRCRAFT entry or {tail:'…', bew, momentK} for "other"
+  pilot: 0, fpax: 0, rpax: 0, bag: 0,
+  fuelLb: 0,         // fuel on board, lbs
+  fffLb: 0,          // fuel for flight (burn), lbs
+  fffTouched: false, // user overrode the default burn
+};
+
+const $ = id => document.getElementById(id);
+const fW = v => (Math.round(v * 10) / 10).toFixed(1);   // weights: 1 decimal
+const fM = v => v.toFixed(3);                           // moments/1000: 3 decimals
+const fA = v => v.toFixed(1);                           // arms: 1 decimal
+const num = el => { const v = parseFloat(el.value); return isFinite(v) ? v : 0; };
+
+function fuelArm() { return (S.ac && S.ac.fuelArm) || ARM.fuel; }
+
+/* ================= compute + fill the sheet (weight × arm = moment; /1000 in column) ================= */
+function recompute() {
+  if (!S.ac) return;
+  const a = S.ac;
+
+  const mPilot = S.pilot * ARM.pilot / 1000;
+  const mFpax  = S.fpax  * ARM.fpax  / 1000;
+  const mRpax  = S.rpax  * ARM.rpax  / 1000;
+  const mBag   = S.bag   * ARM.bag   / 1000;
+
+  const zfwW = a.bew + S.pilot + S.fpax + S.rpax + S.bag;
+  const zfwM = a.momentK + mPilot + mFpax + mRpax + mBag;
+
+  const fArm  = fuelArm();
+  const fuelM = S.fuelLb * fArm / 1000;
+  const rampW = zfwW + S.fuelLb;
+  const rampM = zfwM + fuelM;
+
+  const toW = rampW + TAXI.weight;
+  const toM = rampM + TAXI.momentK;
+
+  if (!S.fffTouched) S.fffLb = Math.max(0, S.fuelLb + TAXI.weight); // default: burn all fuel after taxi
+  const fffM = S.fffLb * fArm / 1000;
+  const ldgW = toW - S.fffLb;
+  const ldgM = toM - fffM;
+
+  /* basic empty weight row (arm = moment × 1000 / weight) */
+  $('bewLabel').textContent = 'Basic Empty Weight' + (a.tail ? ' — ' + a.tail : '');
+  $('c_bew_w').textContent = fW(a.bew);
+  $('c_bew_a').textContent = fA(a.momentK * 1000 / a.bew);
+  $('c_bew_m').textContent = fM(a.momentK);
+
+  $('c_pilot_m').textContent = S.pilot ? fM(mPilot) : '';
+  $('c_fpax_m').textContent  = S.fpax  ? fM(mFpax)  : '';
+  $('c_rpax_m').textContent  = S.rpax  ? fM(mRpax)  : '';
+  $('c_bag_m').textContent   = S.bag   ? fM(mBag)   : '';
+
+  $('c_zfw_w').textContent = fW(zfwW);
+  $('c_zfw_a').textContent = fA(zfwM * 1000 / zfwW);
+  $('c_zfw_m').textContent = fM(zfwM);
+
+  $('c_fuel_arm').textContent = a.fuelArm ? String(a.fuelArm) : '153.8 (*154.9)';
+  $('c_fff_arm').textContent  = a.fuelArm ? String(a.fuelArm) : '153.8';
+  $('c_fuel_m').textContent = S.fuelLb ? fM(fuelM) : '';
+
+  $('c_ramp_w').textContent = fW(rampW);
+  $('c_ramp_a').textContent = fA(rampM * 1000 / rampW);
+  $('c_ramp_m').textContent = fM(rampM);
+
+  $('c_to_w').textContent = fW(toW);
+  $('c_to_a').textContent = fA(toM * 1000 / toW);
+  $('c_to_m').textContent = fM(toM);
+
+  if (!S.fffTouched) $('in_fff').value = S.fffLb ? fW(S.fffLb) : '';
+  $('c_fff_m').textContent = S.fffLb ? fM(fffM) : '';
+
+  const ldgOk = ldgW > 0;
+  $('c_ldg_w').textContent = ldgOk ? fW(ldgW) : '';
+  $('c_ldg_a').textContent = ldgOk ? fA(ldgM * 1000 / ldgW) : '';
+  $('c_ldg_m').textContent = ldgOk ? fM(ldgM) : '';
+
+  const gal = S.fuelLb / LB_PER_GAL, hrs = gal / GPH;
+  $('in_fuel').title = gal.toFixed(1) + ' gal = ' + hrs.toFixed(2) + ' hr @ ' + GPH + ' gal/hr';
+  $('in_fff').title  = (S.fffLb / LB_PER_GAL).toFixed(1) + ' gal';
+  $('tbFuel').textContent = a.tail + '  ·  Fuel: ' + gal.toFixed(1) + ' gal (' +
+      hrs.toFixed(2) + ' hr @ ' + GPH + ' gal/hr)  ·  T/O ' + fW(toW) + ' lb @ ' +
+      fA(toM * 1000 / toW) + ' in  ·  LDG ' + fW(ldgW) + ' lb @ ' + fA(ldgM * 1000 / ldgW) + ' in';
+
+  const toPt  = { arm: toM * 1000 / toW,  w: toW };
+  const ldgPt = { arm: ldgM * 1000 / ldgW, w: ldgW };
+  drawChart(toPt, ldgPt);
+
+  const warns = [];
+  if (!inEnvelope(toPt))  warns.push('T/O point outside plotted envelope');
+  if (!inEnvelope(ldgPt)) warns.push('LDG point outside plotted envelope');
+  if (S.fuelLb > CAP_GAL * LB_PER_GAL + 0.01) warns.push('fuel exceeds ' + CAP_GAL + ' gal capacity');
+  $('tbWarn').textContent = warns.length ? '⚠ ' + warns.join(' · ') + ' — verify with POH' : '';
+}
+
+function inEnvelope(p) { // ray-cast point-in-polygon
+  let inside = false;
+  for (let i = 0, j = ENVELOPE.length - 1; i < ENVELOPE.length; j = i++) {
+    const [xi, yi] = ENVELOPE[i], [xj, yj] = ENVELOPE[j];
+    if ((yi > p.w) !== (yj > p.w) && p.arm < (xj - xi) * (p.w - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/* ================= chart (arm 136–150 in vs weight 2000–3200 lb, like the sheet) ================= */
+function drawChart(to, ldg) {
+  const x0 = 136, x1 = 150, y0 = 2000, y1 = 3200;
+  const W = 740, H = 470, mL = 66, mR = 16, mT = 40, mB = 42;
+  const pw = W - mL - mR, ph = H - mT - mB;
+  const X = a => mL + (a - x0) / (x1 - x0) * pw;
+  const Y = w => mT + (1 - (w - y0) / (y1 - y0)) * ph;
+  const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" font-family="Calibri, Arial, sans-serif">';
+
+  s += '<text x="' + (mL + pw / 2) + '" y="20" text-anchor="middle" font-size="17" font-weight="bold">Weight and Balance Chart</text>';
+
+  for (let i = 0; i <= 35; i++) {           // x grid: minor 0.4, major 2
+    const a = x0 + i * 0.4, major = i % 5 === 0;
+    s += '<line x1="' + X(a) + '" y1="' + mT + '" x2="' + X(a) + '" y2="' + (mT + ph) +
+         '" stroke="' + (major ? '#888' : '#ccc') + '" stroke-width="' + (major ? 1 : 0.5) + '"/>';
+    if (major) s += '<text x="' + X(a) + '" y="' + (mT + ph + 16) + '" text-anchor="middle" font-size="12">' + a + '</text>';
+  }
+  for (let i = 0; i <= 30; i++) {           // y grid: minor 40, major 200
+    const w = y0 + i * 40, major = i % 5 === 0;
+    s += '<line x1="' + mL + '" y1="' + Y(w) + '" x2="' + (mL + pw) + '" y2="' + Y(w) +
+         '" stroke="' + (major ? '#888' : '#ccc') + '" stroke-width="' + (major ? 1 : 0.5) + '"/>';
+    if (major) s += '<text x="' + (mL - 6) + '" y="' + (Y(w) + 4) + '" text-anchor="end" font-size="12">' + w + '</text>';
+  }
+  s += '<rect x="' + mL + '" y="' + mT + '" width="' + pw + '" height="' + ph + '" fill="none" stroke="#000" stroke-width="1.5"/>';
+  s += '<text transform="translate(16 ' + (mT + ph / 2) + ') rotate(-90)" text-anchor="middle" font-size="13" font-weight="bold">Weight (lbs)</text>';
+
+  s += '<polygon points="' + ENVELOPE.map(([a, w]) => X(a) + ',' + Y(w)).join(' ') +
+       '" fill="none" stroke="#000" stroke-width="2.5"/>';
+
+  if (to && ldg && isFinite(to.arm) && isFinite(ldg.arm)) {
+    const pts = [to, ldg].map(p => ({ x: X(cl(p.arm, x0, x1)), y: Y(cl(p.w, y0, y1)), ok: inEnvelope(p) }));
+    s += '<line x1="' + pts[0].x + '" y1="' + pts[0].y + '" x2="' + pts[1].x + '" y2="' + pts[1].y +
+         '" stroke="#000" stroke-width="2"/>';
+    s += '<circle cx="' + pts[0].x + '" cy="' + pts[0].y + '" r="5.5" fill="' + (pts[0].ok ? '#000' : '#c00') + '"/>';
+    s += '<circle cx="' + pts[1].x + '" cy="' + pts[1].y + '" r="5.5" fill="#fff" stroke="' + (pts[1].ok ? '#000' : '#c00') + '" stroke-width="2.5"/>';
+    s += '<text x="' + (pts[0].x + 10) + '" y="' + (pts[0].y + 4) + '" font-size="13" font-weight="bold" fill="' + (pts[0].ok ? '#000' : '#c00') + '">T/O</text>';
+    s += '<text x="' + (pts[1].x + 10) + '" y="' + (pts[1].y + 4) + '" font-size="13" font-weight="bold" fill="' + (pts[1].ok ? '#000' : '#c00') + '">LDG</text>';
+  }
+  s += '</svg>';
+  $('chart').innerHTML = s;
+}
+
+/* ================= fleet table ================= */
+function buildBewTable() {
+  const t = $('bewTable');
+  for (const a of AIRCRAFT) {
+    const tr = document.createElement('tr');
+    tr.dataset.tail = a.tail;
+    tr.innerHTML = '<td class="tail">' + a.tail + '</td><td class="num">' + fW(a.bew) +
+                   '</td><td class="num">' + fM(a.momentK) + '</td>';
+    t.appendChild(tr);
+  }
+}
+function markSelected() {
+  for (const tr of $('bewTable').rows) tr.classList.toggle('selected', tr.dataset.tail === (S.ac && S.ac.tail));
+}
+
+/* ================= sheet inputs ================= */
+function bindInputs() {
+  const bind = (id, key) => $(id).addEventListener('input', () => { S[key] = num($(id)); recompute(); });
+  bind('in_pilot', 'pilot'); bind('in_fpax', 'fpax'); bind('in_rpax', 'rpax'); bind('in_bag', 'bag');
+  $('in_fuel').addEventListener('input', () => { S.fuelLb = num($('in_fuel')); S.fffTouched = false; recompute(); });
+  $('in_fff').addEventListener('input', () => { S.fffLb = num($('in_fff')); S.fffTouched = true; recompute(); });
+  $('btnRestart').addEventListener('click', startWizard);
+}
+
+/* ================= wizard ================= */
+function startWizard() { wizardStep(0); $('wizard').style.display = 'flex'; }
+
+const wiz = { step: 0, tmp: {} };
+
+function wizardStep(n) {
+  wiz.step = n;
+  const w = $('wizard');
+  const steps = ['Aircraft ID', 'Left seat', 'Right seat', 'Baggage', 'Fuel'];
+  let body = '', q = '', hint = '';
+
+  if (n === 0) {
+    q = 'Aircraft ID';
+    body = '<div class="acgrid">' + AIRCRAFT.map((a, i) =>
+      '<button data-ac="' + i + '">' + a.tail + '<small>' + fW(a.bew) + ' lb / ' + fM(a.momentK) + '</small></button>'
+    ).join('') + '<button data-ac="other">Other…<small>enter BEW manually</small></button></div>' +
+    '<div class="otherfields" id="otherFields" style="display:none">' +
+      '<span><label>Basic Empty Weight (lb)</label><input type="number" id="w_obew" step="0.1"></span>' +
+      '<span><label>Moment/1000</label><input type="number" id="w_omom" step="0.001"></span>' +
+      '<span style="grid-column:1/-1"><label>Tail number</label><input type="text" id="w_otail" placeholder="N&#8230;"></span>' +
+    '</div>';
+  } else if (n === 1) {
+    q = 'Left seat weight (lb)';
+    body = '<input type="number" id="w_in" step="1" min="0" value="' + (wiz.tmp.pilot ?? '') + '">';
+    hint = 'Pilot · arm 143.5 in';
+  } else if (n === 2) {
+    q = 'Right seat weight (lb)';
+    body = '<input type="number" id="w_in" step="1" min="0" value="' + (wiz.tmp.fpax ?? '') + '">';
+    hint = 'Front passenger · arm 143.5 in · leave blank if empty';
+  } else if (n === 3) {
+    q = 'Baggage (lb)';
+    body = '<input type="number" id="w_in" step="1" min="0" value="' + (wiz.tmp.bag ?? 10) + '">';
+    hint = 'Arm 208 in · preset 10 lb';
+  } else if (n === 4) {
+    q = 'Fuel (hours)';
+    body = '<input type="number" id="w_in" step="0.1" min="0" value="' + (wiz.tmp.fuelHrs ?? '') + '">' +
+           '<button class="wfull" id="w_full">Full tanks — ' + CAP_GAL + ' gal (' + (CAP_GAL / GPH).toFixed(2) + ' hr)</button>';
+    hint = GPH + ' gal/hr · ' + CAP_GAL + ' gal usable';
+  }
+
+  w.innerHTML = '<div class="wcard">' +
+    '<div class="wstep">Step ' + (n + 1) + ' of 5 — ' + steps[n] + '</div>' +
+    '<div class="wq">' + q + '</div>' +
+    '<div class="wbody">' + body + '</div>' +
+    '<div class="whint" id="whint">' + hint + '</div>' +
+    '<div class="wnav">' +
+      '<button id="w_back"' + (n === 0 ? ' disabled' : '') + '>← Back</button>' +
+      (n > 0 ? '<button id="w_next" class="primary">' + (n === 4 ? 'Fill sheet' : 'Next →') + '</button>' : '<span></span>') +
+    '</div></div>';
+
+  const back = $('w_back');
+  if (back) back.addEventListener('click', () => wizardStep(n - 1));
+
+  if (n === 0) {
+    w.querySelectorAll('[data-ac]').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.ac === 'other') {
+        const f = $('otherFields');
+        f.style.display = 'grid';
+        $('w_obew').focus();
+        // reuse the nav row: show a continue button
+        let nx = $('w_next');
+        if (!nx) {
+          nx = document.createElement('button');
+          nx.id = 'w_next'; nx.className = 'primary'; nx.textContent = 'Next →';
+          w.querySelector('.wnav span').replaceWith(nx);
+          nx.addEventListener('click', () => {
+            const bw = parseFloat($('w_obew').value), mk = parseFloat($('w_omom').value);
+            if (!isFinite(bw) || bw <= 0 || !isFinite(mk) || mk <= 0) { $('whint').textContent = 'Enter the basic empty weight and moment/1000 from the aircraft W&B record.'; return; }
+            wiz.tmp.ac = { tail: ($('w_otail').value.trim().toUpperCase() || 'OTHER'), bew: bw, momentK: mk };
+            wizardStep(1);
+          });
+        }
+      } else {
+        wiz.tmp.ac = AIRCRAFT[+b.dataset.ac];
+        wizardStep(1);
+      }
+    }));
+    return;
+  }
+
+  const input = $('w_in');
+  const next = $('w_next');
+  const commit = () => {
+    const v = parseFloat(input.value);
+    if (n === 1) {
+      if (!isFinite(v) || v <= 0) { $('whint').textContent = 'Enter the pilot weight in pounds.'; return; }
+      wiz.tmp.pilot = v; wizardStep(2);
+    } else if (n === 2) {
+      wiz.tmp.fpax = isFinite(v) && v > 0 ? v : 0; wizardStep(3);
+    } else if (n === 3) {
+      wiz.tmp.bag = isFinite(v) && v > 0 ? v : 0; wizardStep(4);
+    } else {
+      if (!isFinite(v) || v < 0) { $('whint').textContent = 'Enter fuel on board in hours (or use Full tanks).'; return; }
+      wiz.tmp.fuelHrs = v; finishWizard();
+    }
+  };
+  next.addEventListener('click', commit);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); });
+
+  if (n === 4) {
+    const upd = () => {
+      const h = parseFloat(input.value);
+      if (isFinite(h) && h >= 0) {
+        const gal = Math.min(h * GPH, CAP_GAL);
+        $('whint').textContent = h.toFixed(1) + ' hr = ' + gal.toFixed(1) + ' gal = ' + (gal * LB_PER_GAL).toFixed(1) + ' lb' +
+          (h * GPH > CAP_GAL ? ' — capped at ' + CAP_GAL + ' gal' : '') +
+          '  (' + GPH + ' gal/hr · ' + CAP_GAL + ' gal usable)';
+      } else $('whint').textContent = GPH + ' gal/hr · ' + CAP_GAL + ' gal usable';
+    };
+    input.addEventListener('input', upd);
+    $('w_full').addEventListener('click', () => {
+      wiz.tmp.fuelHrs = CAP_GAL / GPH;                 // exact 58.6 gal, not the rounded hours
+      input.value = (CAP_GAL / GPH).toFixed(2);
+      finishWizard();
+    });
+  }
+  input.focus();
+}
+
+function finishWizard() {
+  S.ac = wiz.tmp.ac;
+  S.pilot = wiz.tmp.pilot || 0;
+  S.fpax = wiz.tmp.fpax || 0;
+  S.rpax = 0;                                              // assume no rear pax until filled
+  S.bag = wiz.tmp.bag ?? 0;
+  const gal = Math.min((wiz.tmp.fuelHrs || 0) * GPH, CAP_GAL);
+  S.fuelLb = Math.round(gal * LB_PER_GAL * 10) / 10;
+  S.fffTouched = false;
+
+  $('in_pilot').value = S.pilot ? fW(S.pilot) : '';
+  $('in_fpax').value = S.fpax ? fW(S.fpax) : '';
+  $('in_rpax').value = '';
+  $('in_bag').value = S.bag ? fW(S.bag) : '';
+  $('in_fuel').value = S.fuelLb ? fW(S.fuelLb) : '';
+
+  markSelected();
+  recompute();
+  $('wizard').style.display = 'none';
+}
+
+/* ================= boot ================= */
+buildBewTable();
+bindInputs();
+drawChart(null, null);
+startWizard();
+</script>
+</body>
+</html>
